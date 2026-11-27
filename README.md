@@ -2,7 +2,7 @@
 
 一个跑在 Cloudflare Workers 上的 **A股数据源接口**，让各个看板（rotation-monitor / national-team-etf-flow / etf-lsi / earl-etf-dashboard …）统一从这里取数，而不是各自直连上游、各自维护一份。
 
-> 取数逻辑改编自 [simonlin1212/a-stock-data](https://github.com/simonlin1212/a-stock-data)（**Apache-2.0**），在此致谢并保留署名。
+> Fork 自 [wj624/a-stock-api](https://github.com/wj624/a-stock-api)，取数逻辑改编自 [simonlin1212/a-stock-data](https://github.com/simonlin1212/a-stock-data)（**Apache-2.0**），在此致谢并保留署名。
 > 本文档不只是说明书，更是一份**给 AI 执行的运维手册** —— 上游发新版后，直接把第 5 节的提示词丢给 AI 即可。
 
 ---
@@ -21,7 +21,7 @@
 ## 1. 它是什么 / 不是什么
 
 - ✅ **这个仓库是「代码老家」**：放源码、历史、自动部署配置。
-- ✅ **真正被看板调用的是「部署后的 Worker 网址」**：`https://a-stock-api.wj4020410.workers.dev`，**不是 GitHub 仓库本身**。
+- ✅ **真正被看板调用的是「部署后的 Worker 网址」**：`https://stock-api.yygq.me`，**不是 GitHub 仓库本身**。
 - 流程：改代码 → `git push` → GitHub Actions 自动 `wrangler deploy` → Worker 上线 → 看板去调 Worker 的 URL。
 
 好处：数据源只维护**一份**（腾讯哪天改接口，只改这个 Worker，所有看板受益），并且自带 KV 缓存 + 多 host 轮换，比每个看板各搞一套更稳、更省上游配额。
@@ -546,30 +546,34 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=3242358d09b1b6024863cfdf939def5d 
 name = "a-stock-api"
 main = "worker.js"
 compatibility_date = "2026-01-01"
-account_id = "3242358d09b1b6024863cfdf939def5d"
+
+routes = [
+  { pattern = "stock-api.yygq.me", custom_domain = true }
+]
 
 kv_namespaces = [
-  { binding = "CACHE", id = "77fd8e2bda9a4fc5bb032c69e88973bc" }
+  { binding = "CACHE", id = "<your-kv-namespace-id>" }
 ]
 ```
 
 - KV 命名空间名：`a-stock-api-cache`，绑定名 `CACHE`
-- 线上地址：`https://a-stock-api.wj4020410.workers.dev`
+- 线上地址：`https://stock-api.yygq.me`
 
 ### 方式 A：本地 wrangler
 
 ```bash
 npm install -g wrangler        # 或直接用 npx --yes wrangler deploy
-wrangler login                 # 或设置 CLOUDFLARE_API_TOKEN
+wrangler login                 # 或设置 CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID
 wrangler deploy
 ```
 
 ### 方式 B：GitHub Actions 自动部署（当前生效）
 
-`push` 到 `main` 即触发 `.github/workflows/deploy.yml`。需要的两个 Secret：
+`push` 到 `main` 即触发 `.github/workflows/deploy.yml`。需要的 Secret：
 
 - `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID` = `3242358d09b1b6024863cfdf939def5d`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `A_STOCK_API_KEY`（与 Worker Secret `API_KEY` 保持一致，供部署后冒烟校验）
 
 > **2026-11-04 踩过的坑（务必先查这里）**：这两个 Secret 曾经是**空值**，导致
 > `deploy.yml` 的每一步都"成功"，只有最后 `wrangler deploy` 失败，报：

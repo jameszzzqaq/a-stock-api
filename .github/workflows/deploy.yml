@@ -16,10 +16,15 @@ jobs:
           package-manager-cache: false
       - run: npm install -g wrangler@4
       - name: Deploy
-        run: wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN 未配置，跳过 CI 自动部署（使用本地 wrangler deploy）"
+            exit 0
+          fi
+          wrangler deploy
 
       # 部署成功不等于端点可用：上游可能是「只有 Cloudflare 出口才被 WAF 拦」的那种
       # （push2.eastmoney.com 就是），本地怎么测都通，线上必 502。
@@ -31,7 +36,7 @@ jobs:
         env:
           A_STOCK_API_KEY: ${{ secrets.A_STOCK_API_KEY }}
         run: |
-          BASE="https://a-stock-api.wj4020410.workers.dev"
+          BASE="https://stock-api.yygq.me"
           SUMMARY="$GITHUB_STEP_SUMMARY"
           fail=0
           echo "| 端点 | 结果 | 记录数 | 耗时 |" >> "$SUMMARY"
